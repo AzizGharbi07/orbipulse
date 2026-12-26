@@ -52,6 +52,9 @@ endfunction()
 
 set(ORBIPULSE_CORE_SOURCES
   src/version.cpp
+  src/protocol/crc16.cpp
+  src/protocol/ccsds.cpp
+  src/protocol/sequence_tracker.cpp
 )
 
 add_library(orbipulse_core STATIC ${ORBIPULSE_CORE_SOURCES})
@@ -77,6 +80,10 @@ if(ORBIPULSE_BUILD_TESTS)
 
   add_executable(orbipulse_tests
     tests/test_smoke.cpp
+    tests/test_crc16.cpp
+    tests/test_ccsds.cpp
+    tests/test_sequence_tracker.cpp
+    tests/test_spsc_ring_buffer.cpp
   )
   target_link_libraries(orbipulse_tests PRIVATE orbipulse_core Catch2::Catch2WithMain)
   orbipulse_apply_options(orbipulse_tests)
