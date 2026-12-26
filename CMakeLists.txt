@@ -109,3 +109,35 @@ endif()
 add_executable(orbipulse_eval src/eval/eval_main.cpp)
 target_link_libraries(orbipulse_eval PRIVATE orbipulse_core)
 orbipulse_apply_options(orbipulse_eval)
+
+if(ORBIPULSE_BUILD_APPS AND UNIX)
+  find_package(PkgConfig QUIET)
+  if(PkgConfig_FOUND)
+    pkg_check_modules(ZMQ QUIET IMPORTED_TARGET libzmq)
+    pkg_check_modules(PQ QUIET IMPORTED_TARGET libpq)
+  endif()
+
+  if(ZMQ_FOUND AND PQ_FOUND)
+    add_library(orbipulse_io STATIC
+      src/io/zmq_transport.cpp
+      src/io/timescale_sink.cpp
+      src/http/server.cpp
+    )
+    target_link_libraries(orbipulse_io PUBLIC orbipulse_core PkgConfig::ZMQ PkgConfig::PQ)
+    orbipulse_apply_options(orbipulse_io)
+
+    add_executable(orbipulse_engine src/apps/engine_main.cpp)
+    target_link_libraries(orbipulse_engine PRIVATE orbipulse_io)
+    orbipulse_apply_options(orbipulse_engine)
+
+    add_executable(orbipulse_sim src/apps/sim_main.cpp)
+    target_link_libraries(orbipulse_sim PRIVATE orbipulse_io)
+    orbipulse_apply_options(orbipulse_sim)
+  elseif(ORBIPULSE_REQUIRE_APPS)
+    message(FATAL_ERROR "ORBIPULSE_REQUIRE_APPS=ON but libzmq or libpq was not found via pkg-config.")
+  else()
+    message(STATUS "Skipping ZeroMQ/TimescaleDB apps (libzmq or libpq not found).")
+  endif()
+elseif(ORBIPULSE_REQUIRE_APPS)
+  message(FATAL_ERROR "ORBIPULSE_REQUIRE_APPS=ON requires a POSIX/UNIX environment.")
+endif()

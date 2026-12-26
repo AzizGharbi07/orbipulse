@@ -1,0 +1,140 @@
+openapi: 3.0.3
+info:
+  title: OrbiPulse Satellite Telemetry API
+  version: 0.4.0
+  description: Real-time CCSDS telemetry ingestion metrics, spacecraft channel catalog, anomaly feed, and SSE stream API.
+servers:
+  - url: https://api.orbipulse.local
+    description: Production HTTPS endpoint
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: APIKey
+  schemas:
+    StatusResponse:
+      type: object
+      properties:
+        version: { type: string }
+        frames_received: { type: integer, format: int64 }
+        frames_decoded: { type: integer, format: int64 }
+        frames_invalid: { type: integer, format: int64 }
+        frames_crc_error: { type: integer, format: int64 }
+        seq_gaps: { type: integer, format: int64 }
+        seq_duplicates: { type: integer, format: int64 }
+        seq_out_of_order: { type: integer, format: int64 }
+        samples_processed: { type: integer, format: int64 }
+        anomalies_total: { type: integer, format: int64 }
+        anomalies_critical: { type: integer, format: int64 }
+        ring_drops_ingest: { type: integer, format: int64 }
+        ring_drops_output: { type: integer, format: int64 }
+        sink_batches: { type: integer, format: int64 }
+        sink_errors: { type: integer, format: int64 }
+    AnomalyItem:
+      type: object
+      properties:
+        event_key: { type: string }
+        spacecraft_id: { type: integer }
+        apid: { type: integer }
+        seq_count: { type: integer }
+        channel_id: { type: integer }
+        rule: { type: string }
+        severity: { type: string, enum: [WARNING, CRITICAL] }
+        value: { type: number }
+        score: { type: number }
+        threshold: { type: number }
+        message: { type: string }
+        detected_at: { type: string, format: date-time }
+    ChannelSpec:
+      type: object
+      properties:
+        channel_id: { type: integer }
+        apid: { type: integer }
+        name: { type: string }
+        unit: { type: string }
+        min_limit: { type: number }
+        max_limit: { type: number }
+        max_slew_rate: { type: number }
+paths:
+  /healthz:
+    get:
+      summary: Liveness probe
+      security: []
+      responses:
+        "200":
+          description: Service is alive
+  /readyz:
+    get:
+      summary: Readiness probe
+      security: []
+      responses:
+        "200":
+          description: Engine and TimescaleDB sink are ready
+        "503":
+          description: Dependency not ready
+  /metrics:
+    get:
+      summary: Prometheus metrics exposition
+      security: []
+      responses:
+        "200":
+          description: Prometheus text format metrics
+  /api/v1/status:
+    get:
+      summary: Live engine telemetry counters
+      responses:
+        "200":
+          description: Snapshot of engine metrics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusResponse"
+        "401":
+          description: Unauthorized
+  /api/v1/channels:
+    get:
+      summary: Configured spacecraft telemetry channel catalog
+      responses:
+        "200":
+          description: Channel catalog array
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChannelSpec"
+        "401":
+          description: Unauthorized
+  /api/v1/anomalies:
+    get:
+      summary: Recent detected anomalies (queried via read-only orbipulse_ro role)
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+      responses:
+        "200":
+          description: Recent anomaly events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AnomalyItem"
+        "401":
+          description: Unauthorized
+  /api/v1/stream:
+    get:
+      summary: Server-Sent Events live status stream
+      responses:
+        "200":
+          description: text/event-stream payload
+        "401":
+          description: Unauthorized
