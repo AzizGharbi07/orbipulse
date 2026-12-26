@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  gcc-asan-ubsan:
+    runs-on: ubuntu-latest
+    env:
+      CC: gcc
+      CXX: g++
+      ASAN_OPTIONS: "detect_leaks=1:halt_on_error=1"
+      UBSAN_OPTIONS: "print_stacktrace=1:halt_on_error=1"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build libzmq3-dev libpq-dev pkg-config
+
+      - name: Configure (ASan + UBSan)
+        run: cmake --preset asan-ubsan
+
+      - name: Build (ASan + UBSan)
+        run: cmake --build --preset asan-ubsan --parallel
+
+      - name: Test (ASan + UBSan)
+        run: ctest --preset asan-ubsan
+
+  clang-tsan:
+    runs-on: ubuntu-latest
+    env:
+      CC: clang
+      CXX: clang++
+      TSAN_OPTIONS: "halt_on_error=1:second_deadlock_stack=1"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build and Clang dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build clang libzmq3-dev libpq-dev pkg-config
+
+      - name: Configure (TSan)
+        run: cmake --preset tsan
+
+      - name: Build (TSan)
+        run: cmake --build --preset tsan --parallel
+
+      - name: Test (TSan)
+        run: ctest --preset tsan
+
+  clang-tidy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install clang-tidy and build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build clang clang-tidy libzmq3-dev libpq-dev pkg-config
+
+      - name: Configure compile_commands.json
+        run: cmake -B build/tidy -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=Debug -DORBIPULSE_BUILD_TESTS=OFF
+
+      - name: Run clang-tidy on project sources
+        run: |
+          find src -name '*.cpp' | sort | xargs -r clang-tidy -p build/tidy --quiet
+
+  security-gate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run secgate security scan
+        uses: AzizGharbi07/secgate@v1
+        with:
+          path: "."
+          config: ".secgate.yml"
+          scanners: "secrets,container"
+          fail-on: "high"
+          upload-sarif: "true"
+          sarif-category: "orbipulse"
