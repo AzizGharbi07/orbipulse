@@ -80,6 +80,29 @@ jobs:
         run: |
           find src -name '*.cpp' | sort | xargs -r clang-tidy -p build/tidy --quiet
 
+  release-benchmarks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build libzmq3-dev libpq-dev pkg-config
+
+      - name: Configure (Release -O3)
+        run: cmake --preset release -DORBIPULSE_REQUIRE_APPS=ON
+
+      - name: Build (Release -O3)
+        run: cmake --build --preset release --parallel
+
+      - name: Run automated eval (Release -O3)
+        run: ./build/release/orbipulse_eval
+
+      - name: Run throughput & latency benchmarks (Release -O3)
+        run: ./build/release/orbipulse_bench
+
   integration-e2e:
     runs-on: ubuntu-latest
     env:
