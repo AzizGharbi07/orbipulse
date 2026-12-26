@@ -1,0 +1,12 @@
+build/
+build-*/
+out/
+.git/
+.github/
+.vscode/
+.idea/
+*.log
+*.md
+.env
+.env.*
+!.env.example

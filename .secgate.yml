@@ -1,0 +1,7 @@
+scanners:
+  - secrets
+  - container
+fail_on: high
+exclude_paths:
+  - "build/**"
+  - "build-*/**"
