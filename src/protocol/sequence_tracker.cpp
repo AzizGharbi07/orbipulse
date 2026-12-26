@@ -13,8 +13,9 @@ SequenceOutcome SequenceTracker::observe(uint16_t spacecraft_id, uint16_t apid, 
   }
 
   StreamState& state = it->second;
-  const auto forward_delta =
-      static_cast<uint16_t>((seq + kSequenceModulus - state.last_seq) & (kSequenceModulus - 1U));
+  const auto forward_delta = static_cast<uint16_t>(
+      (static_cast<uint32_t>(seq) + kSequenceModulus - static_cast<uint32_t>(state.last_seq)) &
+      (kSequenceModulus - 1U));
 
   if (forward_delta == 0U) {
     return SequenceOutcome{.status = SequenceStatus::Duplicate, .gap_count = 0};
@@ -36,8 +37,9 @@ SequenceOutcome SequenceTracker::observe(uint16_t spacecraft_id, uint16_t apid, 
   }
 
   // Packet is behind last_seq in 14-bit modular space.
-  const auto backward_delta =
-      static_cast<uint16_t>((state.last_seq + kSequenceModulus - seq) & (kSequenceModulus - 1U));
+  const auto backward_delta = static_cast<uint16_t>(
+      (static_cast<uint32_t>(state.last_seq) + kSequenceModulus - static_cast<uint32_t>(seq)) &
+      (kSequenceModulus - 1U));
   if (backward_delta >= kSlidingWindowBits) {
     return SequenceOutcome{.status = SequenceStatus::Stale, .gap_count = 0};
   }

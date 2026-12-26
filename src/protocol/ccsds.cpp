@@ -96,11 +96,12 @@ std::size_t encode_packet(const TelemetryPacket& packet, std::span<std::byte> ou
   }
 
   const uint16_t packet_id = static_cast<uint16_t>(
-      ((static_cast<uint16_t>(packet.version & 0x07U)) << 13U) |
-      ((static_cast<uint16_t>(packet.packet_type & 0x01U)) << 12U) |
-      ((packet.secondary_header_flag ? 1U : 0U) << 11U) | (packet.apid & kApidMask));
+      ((static_cast<uint32_t>(packet.version) & 0x07U) << 13U) |
+      ((static_cast<uint32_t>(packet.packet_type) & 0x01U) << 12U) |
+      ((packet.secondary_header_flag ? 1U : 0U) << 11U) | (static_cast<uint32_t>(packet.apid) & kApidMask));
   const uint16_t seq_ctrl = static_cast<uint16_t>(
-      (static_cast<uint16_t>(packet.seq_flags & 0x03U) << 14U) | (packet.seq_count & kSeqCountMask));
+      ((static_cast<uint32_t>(packet.seq_flags) & 0x03U) << 14U) |
+      (static_cast<uint32_t>(packet.seq_count) & kSeqCountMask));
   // CCSDS 133.0-B-2: Packet Data Length = (number of octets after primary header) - 1.
   const auto data_len = static_cast<uint16_t>((total_size - kPrimaryHeaderSize) - 1U);
 
