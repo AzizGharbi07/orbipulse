@@ -32,6 +32,9 @@ jobs:
       - name: Test (ASan + UBSan)
         run: ctest --preset asan-ubsan
 
+      - name: Automated anomaly & protocol eval (ASan + UBSan)
+        run: ./build/asan-ubsan/orbipulse_eval
+
   clang-tsan:
     runs-on: ubuntu-latest
     env:
@@ -55,6 +58,9 @@ jobs:
 
       - name: Test (TSan)
         run: ctest --preset tsan
+
+      - name: Automated anomaly & protocol eval (TSan)
+        run: ./build/tsan/orbipulse_eval
 
   clang-tidy:
     runs-on: ubuntu-latest

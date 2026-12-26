@@ -55,6 +55,10 @@ set(ORBIPULSE_CORE_SOURCES
   src/protocol/crc16.cpp
   src/protocol/ccsds.cpp
   src/protocol/sequence_tracker.cpp
+  src/anomaly/channel_catalog.cpp
+  src/anomaly/detector.cpp
+  src/metrics/registry.cpp
+  src/pipeline/engine.cpp
 )
 
 add_library(orbipulse_core STATIC ${ORBIPULSE_CORE_SOURCES})
@@ -84,6 +88,8 @@ if(ORBIPULSE_BUILD_TESTS)
     tests/test_ccsds.cpp
     tests/test_sequence_tracker.cpp
     tests/test_spsc_ring_buffer.cpp
+    tests/test_anomaly_detector.cpp
+    tests/test_pipeline.cpp
   )
   target_link_libraries(orbipulse_tests PRIVATE orbipulse_core Catch2::Catch2WithMain)
   orbipulse_apply_options(orbipulse_tests)
@@ -99,3 +105,7 @@ if(ORBIPULSE_BUILD_TESTS)
 
   catch_discover_tests(orbipulse_tests)
 endif()
+
+add_executable(orbipulse_eval src/eval/eval_main.cpp)
+target_link_libraries(orbipulse_eval PRIVATE orbipulse_core)
+orbipulse_apply_options(orbipulse_eval)
