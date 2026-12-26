@@ -131,7 +131,7 @@ void TelemetryEngine::process_frame(WorkerShard& shard, const RawFrame& raw) {
   const protocol::DecodeResult decoded = protocol::decode_packet(frame_span);
 
   ProcessedItem item{};
-  if (!decoded.ok()) {
+  if (!decoded.packet.has_value()) {
     const protocol::DecodeError err = decoded.error.value_or(protocol::DecodeError::Truncated);
     metrics_.inc_invalid(err);
     item.audit_events.push_back(AuditEvent{
