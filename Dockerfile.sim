@@ -1,0 +1,28 @@
+FROM debian:bookworm-slim AS builder
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      build-essential cmake ninja-build pkg-config libzmq3-dev libpq-dev ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /src
+COPY CMakeLists.txt CMakePresets.json ./
+COPY include ./include
+COPY src ./src
+
+RUN cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+      -DORBIPULSE_BUILD_TESTS=OFF -DORBIPULSE_BUILD_APPS=ON -DORBIPULSE_REQUIRE_APPS=ON \
+    && cmake --build build --target orbipulse_sim --parallel
+
+FROM debian:bookworm-slim AS runtime
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      libzmq5 libpq5 ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system --gid 10001 orbipulse \
+    && useradd --system --uid 10001 --gid 10001 --no-create-home orbipulse
+
+COPY --from=builder /src/build/orbipulse_sim /usr/local/bin/orbipulse_sim
+
+USER 10001:10001
+
+ENTRYPOINT ["/usr/local/bin/orbipulse_sim"]

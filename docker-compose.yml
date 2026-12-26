@@ -1,0 +1,139 @@
+services:
+  timescaledb:
+    image: timescale/timescaledb:2.17.2-pg16
+    environment:
+      POSTGRES_DB: ${ORBIPULSE_DB_NAME:-orbipulse}
+      POSTGRES_USER: ${ORBIPULSE_DB_ADMIN_USER:-orbipulse_admin}
+      POSTGRES_PASSWORD: ${ORBIPULSE_DB_ADMIN_PASSWORD:?ORBIPULSE_DB_ADMIN_PASSWORD is required}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - tsdb_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+
+  db-migrate:
+    image: timescale/timescaledb:2.17.2-pg16
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+    environment:
+      PGHOST: timescaledb
+      PGPORT: "5432"
+      PGDATABASE: ${ORBIPULSE_DB_NAME:-orbipulse}
+      PGUSER: ${ORBIPULSE_DB_ADMIN_USER:-orbipulse_admin}
+      PGPASSWORD: ${ORBIPULSE_DB_ADMIN_PASSWORD:?ORBIPULSE_DB_ADMIN_PASSWORD is required}
+      WRITER_PW: ${ORBIPULSE_DB_WRITER_PASSWORD:?ORBIPULSE_DB_WRITER_PASSWORD is required}
+      RO_PW: ${ORBIPULSE_DB_RO_PASSWORD:?ORBIPULSE_DB_RO_PASSWORD is required}
+    volumes:
+      - ./sql/migrations:/migrations:ro
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        psql -v ON_ERROR_STOP=1 -f /migrations/001_init_schema.sql
+        psql -v ON_ERROR_STOP=1 -f /migrations/002_hypertables.sql
+        psql -v ON_ERROR_STOP=1 -v writer_pw="$$WRITER_PW" -v ro_pw="$$RO_PW" -f /migrations/003_roles.sql
+    restart: "no"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  orbipulse-engine:
+    build:
+      context: .
+      dockerfile: Dockerfile.engine
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+      db-migrate:
+        condition: service_completed_successfully
+    environment:
+      ORBIPULSE_ZMQ_ENDPOINT: tcp://0.0.0.0:5555
+      ORBIPULSE_ZMQ_MODE: bind
+      ORBIPULSE_HTTP_PORT: "8080"
+      ORBIPULSE_WORKERS: ${ORBIPULSE_WORKERS:-4}
+      ORBIPULSE_API_TOKEN: ${ORBIPULSE_API_TOKEN:-}
+      ORBIPULSE_DB_DSN: postgres://orbipulse_writer:${ORBIPULSE_DB_WRITER_PASSWORD:?ORBIPULSE_DB_WRITER_PASSWORD is required}@timescaledb:5432/${ORBIPULSE_DB_NAME:-orbipulse}?sslmode=disable
+      ORBIPULSE_RO_DSN: postgres://orbipulse_ro:${ORBIPULSE_DB_RO_PASSWORD:?ORBIPULSE_DB_RO_PASSWORD is required}@timescaledb:5432/${ORBIPULSE_DB_NAME:-orbipulse}?sslmode=disable
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:5555:5555"
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:8080/readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    mem_limit: 256m
+
+  orbipulse-sim:
+    build:
+      context: .
+      dockerfile: Dockerfile.sim
+    depends_on:
+      orbipulse-engine:
+        condition: service_healthy
+    environment:
+      ORBIPULSE_SIM_ENDPOINT: tcp://orbipulse-engine:5555
+      ORBIPULSE_SIM_RATE_HZ: ${ORBIPULSE_SIM_RATE_HZ:-200}
+      ORBIPULSE_SIM_FAULT_RATE: ${ORBIPULSE_SIM_FAULT_RATE:-0.05}
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    mem_limit: 128m
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    depends_on:
+      orbipulse-engine:
+        condition: service_healthy
+    volumes:
+      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:9090:9090"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+
+  grafana:
+    image: grafana/grafana:11.3.1
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+      prometheus:
+        condition: service_started
+    environment:
+      GF_SECURITY_ADMIN_USER: ${ORBIPULSE_GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${ORBIPULSE_GRAFANA_ADMIN_PASSWORD:?ORBIPULSE_GRAFANA_ADMIN_PASSWORD is required}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      ORBIPULSE_DB_NAME: ${ORBIPULSE_DB_NAME:-orbipulse}
+      ORBIPULSE_DB_RO_PASSWORD: ${ORBIPULSE_DB_RO_PASSWORD:?ORBIPULSE_DB_RO_PASSWORD is required}
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+
+volumes:
+  tsdb_data:
