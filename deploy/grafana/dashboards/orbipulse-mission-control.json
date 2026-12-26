@@ -1,0 +1,79 @@
+{
+  "uid": "orbipulse-mission-control",
+  "title": "OrbiPulse — Satellite Telemetry Mission Control",
+  "tags": ["ccsds", "aerospace", "telemetry", "orbipulse"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Frames Decoded/s",
+      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [{ "expr": "rate(orbipulse_frames_decoded_total[30s])", "refId": "A" }]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "CRC Rejections",
+      "gridPos": { "h": 5, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [{ "expr": "orbipulse_frames_invalid_total{reason=\"crc_mismatch\"}", "refId": "A" }]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Sequence Gaps",
+      "gridPos": { "h": 5, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [{ "expr": "orbipulse_sequence_events_total{type=\"gap\"}", "refId": "A" }]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Ring Buffer Drops",
+      "gridPos": { "h": 5, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [{ "expr": "sum(orbipulse_ring_buffer_drops_total)", "refId": "A" }]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Anomalies by Rule (rate)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 5 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [{ "expr": "rate(orbipulse_anomalies_total[1m])", "legendFormat": "{{rule}}", "refId": "A" }]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Frame Processing Latency (p95)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 5 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(orbipulse_frame_processing_seconds_bucket[1m])) by (le))",
+          "legendFormat": "p95 seconds",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "table",
+      "title": "Recent Anomalies (TimescaleDB orbipulse_ro)",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 13 },
+      "datasource": { "type": "postgres", "uid": "TimescaleDB (RO)" },
+      "targets": [
+        {
+          "rawSql": "SELECT detected_at, spacecraft_id, apid, channel_id, rule, severity, value, score FROM telemetry_anomalies ORDER BY detected_at DESC LIMIT 25",
+          "format": "table",
+          "refId": "A"
+        }
+      ]
+    }
+  ]
+}
