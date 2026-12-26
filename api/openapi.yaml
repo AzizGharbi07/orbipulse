@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: OrbiPulse Satellite Telemetry API
-  version: 0.4.0
+  version: 1.0.0
   description: Real-time CCSDS telemetry ingestion metrics, spacecraft channel catalog, anomaly feed, and SSE stream API.
 servers:
   - url: https://api.orbipulse.local

@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.22)
 
 project(
   orbipulse
-  VERSION 0.1.0
+  VERSION 1.0.0
   DESCRIPTION "Real-Time CCSDS Satellite Telemetry Stream Processor & Anomaly Engine"
   LANGUAGES CXX
 )
@@ -109,6 +109,10 @@ endif()
 add_executable(orbipulse_eval src/eval/eval_main.cpp)
 target_link_libraries(orbipulse_eval PRIVATE orbipulse_core)
 orbipulse_apply_options(orbipulse_eval)
+
+add_executable(orbipulse_bench src/bench/bench_main.cpp)
+target_link_libraries(orbipulse_bench PRIVATE orbipulse_core)
+orbipulse_apply_options(orbipulse_bench)
 
 if(ORBIPULSE_BUILD_APPS AND UNIX)
   find_package(PkgConfig QUIET)
